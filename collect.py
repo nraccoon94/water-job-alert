@@ -318,53 +318,40 @@ def seoul_fetch(status):
     return rows
 
 
-def _pick(row, *hints):
-    """항목 이름을 정확히 몰라서, 이름에 hints 중 하나가 들어간 첫 항목 값을 씀."""
-    for k, v in row.items():
-        if any(h in k.upper() for h in hints) and v:
-            return v
-    return ""
+SEOUL_SKIP = ["박물관", "병원", "보건", "의료", "치료", "통계", "야구", "감시단", "국제개발", "공예", "과적", "외국인환자"]
 
 
 def seoul_select(rows, prev_seen, first_run, today):
+    """응답 항목: BOARD_ID, TITLE, CONTENTS, ORGAN, DEADLINE_DATE, RECRUIT_INFO(공고/합격자발표/기타),
+    RECRUIT_GUBUN(공무원/공무직/기간제/기타), CREATE_DATE 등."""
     water, broad = [], []
     for r in rows:
-        title = _pick(r, "TITLE", "TTL", "SJ", "SUBJECT", "NTT_NM")
-        if not title:
-            title = max((v for v in r.values() if 5 <= len(v) <= 120), key=len, default="")
-        state = _pick(r, "STATE", "STTS", "STAT", "SE_NM", "GUBUN")
-        if any(x in state for x in ("합격", "기타")) and "공고" not in state:
+        title = r.get("TITLE", "")
+        if r.get("RECRUIT_INFO", "공고") != "공고":
             continue
-        end = ymd(_pick(r, "DDLN", "CLOS", "DEADLINE", "RCPT_END", "END_DE", "ENDDATE", "END_DT", "END_YMD"))
-        if end and end < today:
+        end = ymd(r.get("DEADLINE_DATE"))
+        if not end or end < today:
             continue
-        if not end:
-            # 마감일을 못 찾으면 게시 종료일로 대신함
-            end2 = ymd(_pick(r, "END"))
-            if end2 and end2 < today:
-                continue
         if any(x in title for x in EXCLUDE_KW):
             continue
-        no = _pick(r, "NTT_NO", "NTTNO", "SN", "SEQ", "ID", "NO") or title
-        content = " ".join(v for k, v in r.items() if "CN" in k.upper() or "CONT" in k.upper())
-        head, body = title, content
+        no = r.get("BOARD_ID", "")
+        kind = r.get("RECRUIT_GUBUN", "")
+        head, body = title, r.get("CONTENTS", "")
         for w in WATER_FALSE:
             head, body = head.replace(w, ""), body.replace(w, "")
-        dept = _pick(r, "DEPT", "INST", "ORG", "CHRG")
-        kind = _pick(r, "HIRE", "EMPL", "TYPE", "METHOD", "MTHD")
-        link = _pick(r, "URL", "LINK") or (f"https://www.seoul.go.kr/news/news_employ.do?nttNo={no}" if str(no).isdigit() else "https://www.seoul.go.kr/news/news_employ.do")
         row = {
-            "idx": "S" + str(no), "기관": dept or "서울특별시", "지역": "서울",
-            "제목": title + (f" [{kind}]" if kind else ""),
-            "등록일": ymd(_pick(r, "REG", "BGN", "START", "WRITE")), "마감일": end, "구분": kind,
-            "신규": (not first_run) and ("S" + str(no)) not in prev_seen,
-            "링크": link,
+            "idx": "S" + no, "기관": r.get("ORGAN", "") or "서울특별시", "지역": "서울",
+            "제목": title + (f" [{kind}]" if kind and kind != "기타" else ""),
+            "등록일": ymd(r.get("CREATE_DATE")), "마감일": end, "구분": kind,
+            "신규": (not first_run) and ("S" + no) not in prev_seen,
+            "링크": f"https://www.seoul.go.kr/news/news_employ.do?nttNo={no}",
         }
         hit = [k for k in WATER_KW if k in head] or [k for k in CE_DUTY_KW if k in body]
         if hit:
             row["제목"] += f" (근거: {','.join(hit[:3])})"
             water.append(row)
-        elif any(x in title for x in ("공무직", "기간제", "임기제", "통합")) and not any(x in title for x in BROAD_SKIP_TITLE):
+        elif (any(x in title for x in ("공무직", "기간제", "임기제", "통합", "공공기관", "공단")) and
+              not any(x in title for x in BROAD_SKIP_TITLE + SEOUL_SKIP)):
             broad.append(row)
     return water, broad
 
