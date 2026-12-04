@@ -2,8 +2,8 @@ name: 상하수도 채용공고 수집
 
 on:
   schedule:
-    # 한국시간 월·수·금 오전 2시 30분 (Claude 예약 작업 3시 55분보다 먼저)
-    - cron: "30 17 * * 0,2,4"
+    # 한국시간 평일(월~금) 오전 2시 30분 (Claude 알림 예약 작업 4시 23분보다 먼저)
+    - cron: "30 17 * * 0-4"
   workflow_dispatch: {}
 
 permissions:
