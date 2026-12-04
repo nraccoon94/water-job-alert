@@ -180,6 +180,91 @@ def alio_select(rows, prev_seen, first_run, today):
     return water, broad
 
 
+CLEANEYE = "https://apis.data.go.kr/B551982/openApiEmployInfo/openXmlEmployInfo"
+# 시도 코드: 007001 서울, 007004 인천, 007008 경기 는 확인됨. 나머지는 모두 조회한 뒤 근무지 이름으로 거름
+CLEANEYE_SIDO = [f"007{n:03d}" for n in range(1, 19)]
+CLEANEYE_OPEN = ("모집중", "모집예정", "진행중", "접수예정", "접수중")
+
+
+def cleaneye_fetch(status):
+    """클린아이 잡플러스(행정안전부 한국지역정보개발원_채용정보) — 지방공기업·지방공단 채용 (XML)."""
+    key = KEY if "%" in KEY else urllib.parse.quote(KEY, safe="")
+    rows, info = {}, {}
+    for sido in CLEANEYE_SIDO:
+        q = urllib.parse.urlencode({"sidoCd": sido, "type": "xml", "numOfRows": 1000, "pageNo": 1})
+        last = None
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(f"{CLEANEYE}?serviceKey={key}&{q}", headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    txt = r.read().decode("utf-8", "replace")
+                root = ET.fromstring(txt)
+                err = (root.findtext(".//errMsg") or root.findtext(".//returnAuthMsg") or "").strip()
+                code = (root.findtext(".//resultCode") or "").strip()
+                if root.tag == "OpenAPI_ServiceResponse" or (err and "NORMAL" not in err.upper()):
+                    raise RuntimeError(f"API 오류: {err or root.findtext('.//returnReasonCode')}")
+                if code and code not in ("0", "00", "3"):
+                    raise RuntimeError(f"오류 코드 {code}: {root.findtext('.//resultMsg')}")
+                items = [{c.tag: (c.text or "").strip() for c in it} for it in root.findall(".//item")]
+                places = sorted({(i.get("SIDO_CD") or i.get("WORK_PLACE") or "")[:10] for i in items})[:4]
+                info[sido] = f"{len(items)}건 {places}"
+                for i in items:
+                    if i.get("NO"):
+                        i["_sido"] = sido
+                        rows.setdefault(i["NO"], i)
+                last = None
+                break
+            except Exception as e:  # noqa: BLE001
+                last = e
+                time.sleep(4 * (attempt + 1))
+        if last:
+            info[sido] = "실패: " + redact(last)
+    status["클린아이"] = info
+    if rows and "응답 항목" not in status.get("클린아이_항목", {}):
+        status["클린아이_항목"] = list(next(iter(rows.values())).keys())
+    if not rows and all(v.startswith("실패") for v in info.values()):
+        raise RuntimeError(next(iter(info.values())))
+    return list(rows.values())
+
+
+def cleaneye_select(rows, prev_seen, first_run, today):
+    known = {"007001": "서울", "007004": "인천", "007008": "경기"}
+    water, broad = [], []
+    for r in rows:
+        no = r.get("NO", "")
+        title = r.get("ENT_TITLE", "")
+        end = ymd(r.get("PUB_END_DATE"))
+        st = r.get("STATUS", "")
+        if end and end < today:
+            continue
+        if st and not any(x in st for x in CLEANEYE_OPEN) and not end:
+            continue
+        if any(x in title for x in EXCLUDE_KW):
+            continue
+        place = " ".join([r.get("WORK_PLACE", ""), r.get("SIDO_CD", ""), r.get("ENT_NAME", "")])
+        if any(place.strip().startswith(x) for x in OTHER_REGION):
+            continue
+        regions = [n for n in AREA_NAME if n in place] or ([known[r["_sido"]]] if r.get("_sido") in known else [])
+        if not regions:
+            continue
+        field = " / ".join(x for x in (r.get("ENT_RECRUIT", ""), r.get("POSITION", "")) if x)
+        text = " ".join([title, field, r.get("DUTY_DETAIL", "")])
+        for w in WATER_FALSE:
+            text = text.replace(w, "")
+        row = {
+            "idx": "C" + no, "기관": r.get("ENT_NAME", ""), "지역": ",".join(dict.fromkeys(regions)),
+            "제목": title + (f" [분야: {field[:80]}]" if field else ""),
+            "등록일": ymd(r.get("PUB_DATE")), "마감일": end, "구분": r.get("JOB_TYPE", ""),
+            "신규": (not first_run) and ("C" + no) not in prev_seen,
+            "링크": r.get("URL") or "https://job.cleaneye.go.kr",
+        }
+        if any(k in text for k in WATER_KW):
+            water.append(row)
+        elif not field and not any(x in title for x in BROAD_SKIP_TITLE):
+            broad.append(row)
+    return water, broad
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     status = {"실행시각": datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"), "검색어별": {}, "오류": []}
@@ -264,30 +349,43 @@ def main():
     except Exception as e:  # noqa: BLE001
         status["오류"].append(f"잡알리오: {redact(e)}")
 
-    for lst in (water, broad, alio_water, alio_broad):
+    ce_water, ce_broad, ce_ids = [], [], set()
+    try:
+        crows = cleaneye_fetch(status)
+        ce_ids = {"C" + r["NO"] for r in crows if r.get("NO")}
+        ce_water, ce_broad = cleaneye_select(crows, prev_seen, first_run, today)
+    except Exception as e:  # noqa: BLE001
+        status["오류"].append(f"클린아이: {redact(e)}")
+
+    for lst in (water, broad, alio_water, alio_broad, ce_water, ce_broad):
         lst.sort(key=lambda r: (not r["신규"], r["마감일"] or "99999999"))
 
-    json.dump(sorted(prev_seen | set(raw.keys()) | alio_ids), open(os.path.join(DATA, "seen.json"), "w", encoding="utf-8"))
+    json.dump(sorted(prev_seen | set(raw.keys()) | alio_ids | ce_ids), open(os.path.join(DATA, "seen.json"), "w", encoding="utf-8"))
     json.dump({"기준일": today, "상하수도_제목": water, "포괄_제목": broad,
-               "공공기관_상하수도": alio_water, "공공기관_확인필요": alio_broad},
+               "공공기관_상하수도": alio_water, "공공기관_확인필요": alio_broad,
+               "지방공기업_상하수도": ce_water, "지방공기업_확인필요": ce_broad},
               open(os.path.join(DATA, "latest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     status["결과"] = {"상하수도 제목": len(water), "포괄 제목(본문 확인 필요)": len(broad), "읽은 공고": len(raw),
-                    "공공기관 상하수도": len(alio_water), "공공기관 확인 필요": len(alio_broad)}
+                    "공공기관 상하수도": len(alio_water), "공공기관 확인 필요": len(alio_broad),
+                    "지방공기업 상하수도": len(ce_water), "지방공기업 확인 필요": len(ce_broad)}
     json.dump(status, open(os.path.join(DATA, "status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     def fmt(d):
         return f"{d[:4]}-{d[4:6]}-{d[6:]}" if d else "미확인"
 
-    lines = [f"# 나라일터·잡알리오 API 수집 결과 ({status['실행시각']})", "",
+    lines = [f"# 나라일터·잡알리오·클린아이 API 수집 결과 ({status['실행시각']})", "",
              f"- 대상: 최근 {DAYS}일 등록, 접수 마감 전, 서울·경기·인천·전라·충청",
              f"- 상하수도 제목 {len(water)}건 / 포괄 제목 {len(broad)}건"
              + (" (첫 실행이라 '신규' 표시 없음)" if first_run else ""), ""]
     if status["오류"]:
         lines += ["## 수집 오류", ""] + [f"- {e}" for e in status["오류"]] + [""]
     lines.insert(4, f"- 공공기관(잡알리오): 상하수도 제목 {len(alio_water)}건 / 상하수도 기관 기타 공고 {len(alio_broad)}건")
+    lines.insert(5, f"- 지방공기업(클린아이): 상하수도 관련 {len(ce_water)}건 / 분야 정보 없는 공고 {len(ce_broad)}건")
     for head, lst in (("## 상하수도 관련 제목", water), ("## 포괄 제목 (본문에서 분야 확인 필요)", broad),
                       ("## 공공기관(잡알리오) 상하수도 관련 제목", alio_water),
-                      ("## 공공기관(잡알리오) 상하수도 기관의 기타 공고 (분야 확인 필요)", alio_broad)):
+                      ("## 공공기관(잡알리오) 상하수도 기관의 기타 공고 (분야 확인 필요)", alio_broad),
+                      ("## 지방공기업·공단(클린아이) 상하수도 관련 (제목·모집분야·직무 기준)", ce_water),
+                      ("## 지방공기업·공단(클린아이) 모집분야 정보 없는 공고 (분야 확인 필요)", ce_broad)):
         lines += [head, "", "| 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |", "|---|---|---|---|---|---|---|"]
         for r in lst:
             t = r["제목"].replace("|", "/")
