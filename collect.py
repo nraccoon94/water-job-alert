@@ -23,7 +23,7 @@ KST = datetime.timezone(datetime.timedelta(hours=9))
 TODAY = datetime.datetime.now(KST).date()
 DAYS = 30          # 최근 며칠 안에 등록된 공고를 볼지
 ROWS = 100         # 한 페이지 건수
-MAX_PAGES = 6      # 검색어 하나당 최대 몇 페이지까지 거꾸로 읽을지
+MAX_PAGES = 10     # 검색어 하나당 최대 몇 페이지까지 거꾸로 읽을지
 
 # 제목에 이 말이 있으면 '상하수도 관련'으로 봄
 WATER_KW = ["상수도", "하수도", "상하수도", "수도", "정수", "취수", "배수지", "가압장", "하수",
@@ -37,6 +37,15 @@ EXCLUDE_KW = ["검침", "계량기", "요금", "민원", "상담", "콜센터", 
 # 대상 지역: 서울·경기·인천·전라(전북·전남·광주)·충청(충북·충남·대전·세종)
 AREA_PREFIX = {"11": "서울", "41": "경기", "28": "인천", "29": "광주", "46": "전남",
                "45": "전북", "52": "전북", "43": "충북", "44": "충남", "30": "대전", "36": "세종"}
+# 포괄 제목 목록은 지자체(g02)와 지방공기업·공단만 남기고, 상하수도와 무관한 게 분명한 공고는 뺌
+# (기관구분 type01: g01 중앙행정기관, g02 지방자치단체, g03 공공기관, g04 교육청)
+LOCAL_CORP = ["시설관리공단", "시설공단", "도시공사", "환경공단", "도시관리공사", "개발공사"]
+BROAD_SKIP_ORG = ["보건소", "의회", "보건지소", "교육", "학교", "재단", "읍", "면", "동 행정", "도서관", "농업기술센터"]
+BROAD_SKIP_TITLE = ["보건소", "의회", "간호", "의사", "조리", "청소", "미화", "사서", "비서", "도서관", "정책지원관",
+                    "구내식당", "경비", "방호", "운동", "아동", "화장실", "주차", "영양", "보육", "돌봄", "체육",
+                    "문화", "관광", "통역", "홍보", "산불", "동물", "농업", "복지", "어린이집"]
+WATER_FALSE = ["시설물관리", "수도권"]  # '물관리', '수도'가 우연히 들어간 말
+
 AREA_NAME = ["서울", "경기", "인천", "광주", "전남", "전라", "전북", "충북", "충남", "충청", "대전", "세종"]
 
 
@@ -80,7 +89,13 @@ def ymd(s):
     return d if len(d) == 8 else ""
 
 
+OTHER_REGION = ["부산", "대구", "울산", "경상", "경북", "경남", "강원", "제주"]
+
+
 def region_of(it):
+    name0 = it.get("insttname", "")
+    if any(name0.startswith(x) for x in OTHER_REGION):
+        return ""
     code = re.sub(r"\D", "", it.get("areacode", ""))
     if code[:2] in AREA_PREFIX:
         return AREA_PREFIX[code[:2]]
@@ -152,7 +167,18 @@ def main():
             "신규": (not first_run) and idx not in prev_seen,
             "링크": f"https://www.gojobs.go.kr/apmView.do?empmnsn={idx}",
         }
-        (water if any(k in title.replace("수도권", "") for k in WATER_KW) else broad).append(row)
+        t = title
+        for w in WATER_FALSE:
+            t = t.replace(w, "")
+        org, kind = it.get("insttname", ""), it.get("type01", "")
+        if any(k in t for k in WATER_KW):
+            if kind != "g04":
+                water.append(row)
+            continue
+        if kind == "g02" or (kind == "g03" and any(c in org for c in LOCAL_CORP)):
+            if any(x in org for x in BROAD_SKIP_ORG) or any(x in title for x in BROAD_SKIP_TITLE):
+                continue
+            broad.append(row)
 
     for lst in (water, broad):
         lst.sort(key=lambda r: (not r["신규"], r["마감일"] or "99999999"))
