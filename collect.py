@@ -45,7 +45,7 @@ BROAD_SKIP_ORG = ["보건소", "의회", "보건지소", "교육", "학교", "�
 BROAD_SKIP_TITLE = ["보건소", "의회", "간호", "의사", "조리", "청소", "미화", "사서", "비서", "도서관", "정책지원관",
                     "구내식당", "경비", "방호", "운동", "아동", "화장실", "주차", "영양", "보육", "돌봄", "체육",
                     "문화", "관광", "통역", "홍보", "산불", "동물", "농업", "복지", "어린이집"]
-WATER_FALSE = ["시설물관리", "수도권", "정수캠퍼스"]  # '물관리', '수도'가 우연히 들어간 말
+WATER_FALSE = ["시설물관리", "기록물관리", "수도권", "정수캠퍼스"]  # '물관리', '수도'가 우연히 들어간 말
 
 AREA_NAME = ["서울", "경기", "인천", "광주", "전남", "전라", "전북", "충북", "충남", "충청", "대전", "세종"]
 
@@ -186,7 +186,8 @@ CLEANEYE_SIDO = [f"007{n:03d}" for n in range(1, 19)]
 # 직무내용(DUTY_DETAIL)은 글이 길어서 확실한 상하수도 말만 봄
 CE_DUTY_KW = ["상수도", "하수도", "상하수도", "정수장", "정수시설", "하수처리", "물재생", "취수장", "배수지", "가압장", "상수관망"]
 # 모집분야가 기술 쪽이면 상하수도 시설일 수 있어 '확인 필요'로 올림
-CE_TECH_KW = ["환경", "기계", "전기", "토목", "설비", "화공", "기술", "시설운영", "운전"]
+CE_TECH_KW = ["환경", "기계", "전기", "토목", "설비", "화공", "기술", "시설운영"]
+CE_SKIP = ["보건·의료", "의료원", "병원", "운전·운송", "안전도우미", "추모공원", "장학관", "작업치료", "물리치료"]
 CLEANEYE_OPEN = ("모집중", "모집예정", "진행중", "접수예정", "접수중")
 
 
@@ -268,7 +269,7 @@ def cleaneye_select(rows, prev_seen, first_run, today):
             row["근거"] = ",".join(hit[:3])
             row["제목"] += f" (근거: {row['근거']})"
             water.append(row)
-        elif any(k in head for k in CE_TECH_KW) and not any(x in head for x in BROAD_SKIP_TITLE):
+        elif any(k in head for k in CE_TECH_KW) and not any(x in head + r.get("ENT_NAME", "") for x in BROAD_SKIP_TITLE + CE_SKIP):
             broad.append(row)
     return water, broad
 
