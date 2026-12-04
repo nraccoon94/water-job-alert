@@ -1,4 +1,4 @@
-"""나라일터(인사혁신처_공공취업정보 조회 서비스) API에서 상하수도 관련 채용공고를 모아
+"""나라일터(인사혁신처_공공취업정보 조회 서비스)와 잡알리오(재정경제부_공공기관 채용정보) API에서 상하수도 관련 채용공고를 모아
 data/latest.md, data/latest.json, data/status.json 으로 저장합니다.
 
 - 인증키는 GitHub 저장소 Secrets 의 DATA_GO_KR_KEY 에서 읽습니다 (화면·파일에 절대 출력하지 않음).
@@ -106,6 +106,79 @@ def region_of(it):
     return ""
 
 
+ALIO = "https://apis.data.go.kr/1051000/recruitment/list"
+# 상하수도 관련 공공기관 (제목에 물 관련 말이 없어도 '확인 필요'로 올림)
+WATER_INST = ["한국수자원공사", "한국환경공단", "한국상하수도협회", "한국농어촌공사", "한국환경산업기술원",
+              "국립환경과학원", "한국수자원조사기술원", "워터"]
+
+
+def alio_fetch(status):
+    """잡알리오(재정경제부_공공기관 채용정보) — 접수 중인 공고 전체를 받음 (JSON)."""
+    key = KEY if "%" in KEY else urllib.parse.quote(KEY, safe="")
+    rows = []
+    for page in range(1, 11):
+        q = urllib.parse.urlencode({"resultType": "json", "numOfRows": 500, "pageNo": page, "ongoingYn": "Y"})
+        last = None
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(f"{ALIO}?serviceKey={key}&{q}", headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    txt = r.read().decode("utf-8", "replace")
+                try:
+                    d = json.loads(txt)
+                except ValueError:
+                    raise RuntimeError("JSON 아님: " + txt[:150])
+                code = str(d.get("resultCode", ""))
+                if code and code not in ("200", "00", "0"):
+                    raise RuntimeError(f"오류 코드 {code}: {d.get('resultMsg')}")
+                got = d.get("result") or []
+                if page == 1:
+                    status["잡알리오"] = {"전체": d.get("totalCount"), "응답 항목": list(got[0].keys())[:25] if got else []}
+                last = None
+                break
+            except Exception as e:  # noqa: BLE001
+                last = e
+                time.sleep(4 * (attempt + 1))
+        if last:
+            raise RuntimeError(redact(last))
+        rows += got
+        if len(got) < 500:
+            break
+    return rows
+
+
+def alio_select(rows, prev_seen, first_run, today):
+    water, broad = [], []
+    for r in rows:
+        sn = str(r.get("recrutPblntSn") or "")
+        title = r.get("recrutPbancTtl") or ""
+        inst = r.get("instNm") or ""
+        place = r.get("workRgnNmLst") or ""
+        end = ymd(r.get("pbancEndYmd"))
+        if not sn or (end and end < today):
+            continue
+        if any(x in title for x in EXCLUDE_KW):
+            continue
+        regions = [n for n in AREA_NAME if n in place]
+        if not regions:
+            continue
+        t = title
+        for w in WATER_FALSE:
+            t = t.replace(w, "")
+        row = {
+            "idx": "A" + sn, "기관": inst, "지역": ",".join(dict.fromkeys(regions)), "제목": title,
+            "등록일": ymd(r.get("pbancBgngYmd")), "마감일": end,
+            "구분": r.get("hireTypeNmLst") or "",
+            "신규": (not first_run) and ("A" + sn) not in prev_seen,
+            "링크": r.get("srcUrl") or f"https://job.alio.go.kr/recruitview.do?idx={sn}",
+        }
+        if any(k in t for k in WATER_KW):
+            water.append(row)
+        elif any(k in inst for k in WATER_INST):
+            broad.append(row)
+    return water, broad
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     status = {"실행시각": datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"), "검색어별": {}, "오류": []}
@@ -180,25 +253,38 @@ def main():
                 continue
             broad.append(row)
 
-    for lst in (water, broad):
+    alio_water, alio_broad, alio_ids = [], [], set()
+    try:
+        arows = alio_fetch(status)
+        alio_ids = {"A" + str(r.get("recrutPblntSn")) for r in arows if r.get("recrutPblntSn")}
+        alio_water, alio_broad = alio_select(arows, prev_seen, first_run, today)
+    except Exception as e:  # noqa: BLE001
+        status["오류"].append(f"잡알리오: {redact(e)}")
+
+    for lst in (water, broad, alio_water, alio_broad):
         lst.sort(key=lambda r: (not r["신규"], r["마감일"] or "99999999"))
 
-    json.dump(sorted(prev_seen | set(raw.keys())), open(os.path.join(DATA, "seen.json"), "w", encoding="utf-8"))
-    json.dump({"기준일": today, "상하수도_제목": water, "포괄_제목": broad},
+    json.dump(sorted(prev_seen | set(raw.keys()) | alio_ids), open(os.path.join(DATA, "seen.json"), "w", encoding="utf-8"))
+    json.dump({"기준일": today, "상하수도_제목": water, "포괄_제목": broad,
+               "공공기관_상하수도": alio_water, "공공기관_확인필요": alio_broad},
               open(os.path.join(DATA, "latest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    status["결과"] = {"상하수도 제목": len(water), "포괄 제목(본문 확인 필요)": len(broad), "읽은 공고": len(raw)}
+    status["결과"] = {"상하수도 제목": len(water), "포괄 제목(본문 확인 필요)": len(broad), "읽은 공고": len(raw),
+                    "공공기관 상하수도": len(alio_water), "공공기관 확인 필요": len(alio_broad)}
     json.dump(status, open(os.path.join(DATA, "status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     def fmt(d):
         return f"{d[:4]}-{d[4:6]}-{d[6:]}" if d else "미확인"
 
-    lines = [f"# 나라일터 API 수집 결과 ({status['실행시각']})", "",
+    lines = [f"# 나라일터·잡알리오 API 수집 결과 ({status['실행시각']})", "",
              f"- 대상: 최근 {DAYS}일 등록, 접수 마감 전, 서울·경기·인천·전라·충청",
              f"- 상하수도 제목 {len(water)}건 / 포괄 제목 {len(broad)}건"
              + (" (첫 실행이라 '신규' 표시 없음)" if first_run else ""), ""]
     if status["오류"]:
         lines += ["## 수집 오류", ""] + [f"- {e}" for e in status["오류"]] + [""]
-    for head, lst in (("## 상하수도 관련 제목", water), ("## 포괄 제목 (본문에서 분야 확인 필요)", broad)):
+    lines.insert(4, f"- 공공기관(잡알리오): 상하수도 제목 {len(alio_water)}건 / 상하수도 기관 기타 공고 {len(alio_broad)}건")
+    for head, lst in (("## 상하수도 관련 제목", water), ("## 포괄 제목 (본문에서 분야 확인 필요)", broad),
+                      ("## 공공기관(잡알리오) 상하수도 관련 제목", alio_water),
+                      ("## 공공기관(잡알리오) 상하수도 기관의 기타 공고 (분야 확인 필요)", alio_broad)):
         lines += [head, "", "| 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |", "|---|---|---|---|---|---|---|"]
         for r in lst:
             t = r["제목"].replace("|", "/")
