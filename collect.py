@@ -1,4 +1,5 @@
-"""나라일터(인사혁신처_공공취업정보 조회 서비스), 잡알리오(재정경제부_공공기관 채용정보), 클린아이 잡플러스(행정안전부 한국지역정보개발원_채용정보 조회 서비스) API에서 상하수도 관련 채용공고를 모아
+"""나라일터(인사혁신처_공공취업정보 조회 서비스), 잡알리오(재정경제부_공공기관 채용정보), 클린아이 잡플러스(행정안전부 한국지역정보개발원_채용정보 조회 서비스),
+서울시 채용시험(서울 열린데이터광장 recruitTest) API에서 상하수도 관련 채용공고를 모아
 data/latest.md, data/latest.json, data/status.json 으로 저장합니다.
 
 - 인증키는 GitHub 저장소 Secrets 의 DATA_GO_KR_KEY 에서 읽습니다 (화면·파일에 절대 출력하지 않음).
@@ -28,7 +29,7 @@ MAX_PAGES = 10     # 검색어 하나당 최대 몇 페이지까지 거꾸로 �
 # 제목에 이 말이 있으면 '상하수도 관련'으로 봄
 WATER_KW = ["상수도", "하수도", "상하수도", "수도", "정수", "취수", "배수지", "가압장", "하수",
             "물재생", "맑은물", "물관리", "수질", "수처리", "환경사업소", "환경기초", "물환경",
-            "상수관", "관망", "수도지사", "현대화사업"]
+            "상수관", "관망", "수도지사", "현대화사업", "아리수", "정수센터"]
 # 제목이 포괄적이라 본문 확인이 필요한 공고를 찾을 검색어
 BROAD_KW = ["공무직", "기간제", "임기제", "무기계약", "시설관리공단", "환경공단", "도시공사", "사업소"]
 # 제목에 이 말이 있으면 제외 (사용자 요청 + 채용공고가 아닌 게시물)
@@ -184,7 +185,7 @@ CLEANEYE = "https://apis.data.go.kr/B551982/openApiEmployInfo/openXmlEmployInfo"
 # 시도 코드: 007001 서울, 007004 인천, 007008 경기 는 확인됨. 나머지는 모두 조회한 뒤 근무지 이름으로 거름
 CLEANEYE_SIDO = [f"007{n:03d}" for n in range(1, 19)]
 # 직무내용(DUTY_DETAIL)은 글이 길어서 확실한 상하수도 말만 봄
-CE_DUTY_KW = ["상수도", "하수도", "상하수도", "정수장", "정수시설", "하수처리", "물재생", "취수장", "배수지", "가압장", "상수관망"]
+CE_DUTY_KW = ["상수도", "하수도", "상하수도", "정수장", "정수시설", "하수처리", "물재생", "취수장", "배수지", "가압장", "상수관망", "아리수", "정수센터"]
 # 모집분야가 기술 쪽이면 상하수도 시설일 수 있어 '확인 필요'로 올림
 CE_TECH_KW = ["환경", "기계", "전기", "토목", "설비", "화공", "기술", "시설운영"]
 CE_SKIP = ["보건·의료", "의료원", "병원", "운전·운송", "안전도우미", "추모공원", "장학관", "작업치료", "물리치료"]
@@ -270,6 +271,100 @@ def cleaneye_select(rows, prev_seen, first_run, today):
             row["제목"] += f" (근거: {row['근거']})"
             water.append(row)
         elif any(k in head for k in CE_TECH_KW) and not any(x in head + r.get("ENT_NAME", "") for x in BROAD_SKIP_TITLE + CE_SKIP):
+            broad.append(row)
+    return water, broad
+
+
+SEOUL_KEY = os.environ.get("SEOUL_API_KEY", "").strip()
+SEOUL = "http://openapi.seoul.go.kr:8088/{key}/xml/recruitTest/{a}/{b}/"
+
+
+def seoul_fetch(status):
+    """서울 열린데이터광장 '서울시 채용시험'(recruitTest) — 서울시·산하기관 채용 (최신 2,000건)."""
+    if not SEOUL_KEY:
+        status["서울시"] = "SEOUL_API_KEY 없음 — 건너뜀"
+        return []
+    rows = []
+    for a in (1, 1001):
+        url = SEOUL.format(key=urllib.parse.quote(SEOUL_KEY, safe=""), a=a, b=a + 999)
+        last = None
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    txt = r.read().decode("utf-8", "replace")
+                root = ET.fromstring(txt)
+                code = (root.findtext(".//CODE") or "").strip()
+                if code and code not in ("INFO-000", "INFO-200"):
+                    raise RuntimeError(f"{code}: {root.findtext('.//MESSAGE')}")
+                got = [{c.tag: (c.text or "").strip() for c in row} for row in root.findall(".//row")]
+                if a == 1:
+                    status["서울시"] = {"전체": root.findtext(".//list_total_count"),
+                                     "응답 항목": {k: v[:40] for k, v in (got[0].items() if got else [])}}
+                last = None
+                break
+            except Exception as e:  # noqa: BLE001
+                last = e
+                time.sleep(4 * (attempt + 1))
+        if last:
+            if a == 1:
+                for k in (SEOUL_KEY, urllib.parse.quote(SEOUL_KEY, safe="")):
+                    last = str(last).replace(k, "***")
+                raise RuntimeError(str(last)[:300])
+            break
+        rows += got
+        if len(got) < 1000:
+            break
+    return rows
+
+
+def _pick(row, *hints):
+    """항목 이름을 정확히 몰라서, 이름에 hints 중 하나가 들어간 첫 항목 값을 씀."""
+    for k, v in row.items():
+        if any(h in k.upper() for h in hints) and v:
+            return v
+    return ""
+
+
+def seoul_select(rows, prev_seen, first_run, today):
+    water, broad = [], []
+    for r in rows:
+        title = _pick(r, "TITLE", "TTL", "SJ", "SUBJECT", "NTT_NM")
+        if not title:
+            title = max((v for v in r.values() if 5 <= len(v) <= 120), key=len, default="")
+        state = _pick(r, "STATE", "STTS", "STAT", "SE_NM", "GUBUN")
+        if any(x in state for x in ("합격", "기타")) and "공고" not in state:
+            continue
+        end = ymd(_pick(r, "DDLN", "CLOS", "DEADLINE", "RCPT_END", "END_DE", "ENDDATE", "END_DT", "END_YMD"))
+        if end and end < today:
+            continue
+        if not end:
+            # 마감일을 못 찾으면 게시 종료일로 대신함
+            end2 = ymd(_pick(r, "END"))
+            if end2 and end2 < today:
+                continue
+        if any(x in title for x in EXCLUDE_KW):
+            continue
+        no = _pick(r, "NTT_NO", "NTTNO", "SN", "SEQ", "ID", "NO") or title
+        content = " ".join(v for k, v in r.items() if "CN" in k.upper() or "CONT" in k.upper())
+        head, body = title, content
+        for w in WATER_FALSE:
+            head, body = head.replace(w, ""), body.replace(w, "")
+        dept = _pick(r, "DEPT", "INST", "ORG", "CHRG")
+        kind = _pick(r, "HIRE", "EMPL", "TYPE", "METHOD", "MTHD")
+        link = _pick(r, "URL", "LINK") or (f"https://www.seoul.go.kr/news/news_employ.do?nttNo={no}" if str(no).isdigit() else "https://www.seoul.go.kr/news/news_employ.do")
+        row = {
+            "idx": "S" + str(no), "기관": dept or "서울특별시", "지역": "서울",
+            "제목": title + (f" [{kind}]" if kind else ""),
+            "등록일": ymd(_pick(r, "REG", "BGN", "START", "WRITE")), "마감일": end, "구분": kind,
+            "신규": (not first_run) and ("S" + str(no)) not in prev_seen,
+            "링크": link,
+        }
+        hit = [k for k in WATER_KW if k in head] or [k for k in CE_DUTY_KW if k in body]
+        if hit:
+            row["제목"] += f" (근거: {','.join(hit[:3])})"
+            water.append(row)
+        elif any(x in title for x in ("공무직", "기간제", "임기제", "통합")) and not any(x in title for x in BROAD_SKIP_TITLE):
             broad.append(row)
     return water, broad
 
@@ -366,35 +461,48 @@ def main():
     except Exception as e:  # noqa: BLE001
         status["오류"].append(f"클린아이: {redact(e)}")
 
-    for lst in (water, broad, alio_water, alio_broad, ce_water, ce_broad):
+    se_water, se_broad, se_ids = [], [], set()
+    try:
+        srows = seoul_fetch(status)
+        se_water, se_broad = seoul_select(srows, prev_seen, first_run, today)
+        se_ids = {r["idx"] for r in se_water + se_broad}
+    except Exception as e:  # noqa: BLE001
+        status["오류"].append(f"서울시: {e}")
+
+    for lst in (water, broad, alio_water, alio_broad, ce_water, ce_broad, se_water, se_broad):
         lst.sort(key=lambda r: (not r["신규"], r["마감일"] or "99999999"))
 
-    json.dump(sorted(prev_seen | set(raw.keys()) | alio_ids | ce_ids), open(os.path.join(DATA, "seen.json"), "w", encoding="utf-8"))
+    json.dump(sorted(prev_seen | set(raw.keys()) | alio_ids | ce_ids | se_ids), open(os.path.join(DATA, "seen.json"), "w", encoding="utf-8"))
     json.dump({"기준일": today, "상하수도_제목": water, "포괄_제목": broad,
                "공공기관_상하수도": alio_water, "공공기관_확인필요": alio_broad,
-               "지방공기업_상하수도": ce_water, "지방공기업_확인필요": ce_broad},
+               "지방공기업_상하수도": ce_water, "지방공기업_확인필요": ce_broad,
+               "서울시_상하수도": se_water, "서울시_확인필요": se_broad},
               open(os.path.join(DATA, "latest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     status["결과"] = {"상하수도 제목": len(water), "포괄 제목(본문 확인 필요)": len(broad), "읽은 공고": len(raw),
                     "공공기관 상하수도": len(alio_water), "공공기관 확인 필요": len(alio_broad),
-                    "지방공기업 상하수도": len(ce_water), "지방공기업 확인 필요": len(ce_broad)}
+                    "지방공기업 상하수도": len(ce_water), "지방공기업 확인 필요": len(ce_broad),
+                    "서울시 상하수도": len(se_water), "서울시 확인 필요": len(se_broad)}
     json.dump(status, open(os.path.join(DATA, "status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     def fmt(d):
         return f"{d[:4]}-{d[4:6]}-{d[6:]}" if d else "미확인"
 
-    lines = [f"# 나라일터·잡알리오·클린아이 API 수집 결과 ({status['실행시각']})", "",
+    lines = [f"# 나라일터·잡알리오·클린아이·서울시 API 수집 결과 ({status['실행시각']})", "",
              f"- 대상: 최근 {DAYS}일 등록, 접수 마감 전, 서울·경기·인천·전라·충청",
              f"- 상하수도 제목 {len(water)}건 / 포괄 제목 {len(broad)}건"
              + (" (첫 실행이라 '신규' 표시 없음)" if first_run else ""), ""]
     if status["오류"]:
         lines += ["## 수집 오류", ""] + [f"- {e}" for e in status["오류"]] + [""]
     lines.insert(4, f"- 공공기관(잡알리오): 상하수도 제목 {len(alio_water)}건 / 상하수도 기관 기타 공고 {len(alio_broad)}건")
-    lines.insert(5, f"- 지방공기업(클린아이): 상하수도 관련 {len(ce_water)}건 / 기술 분야 확인 필요 {len(ce_broad)}건")
+    lines.insert(5, f"- 서울시 채용시험: 상하수도 관련 {len(se_water)}건 / 포괄 제목 {len(se_broad)}건")
+    lines.insert(6, f"- 지방공기업(클린아이): 상하수도 관련 {len(ce_water)}건 / 기술 분야 확인 필요 {len(ce_broad)}건")
     for head, lst in (("## 상하수도 관련 제목", water), ("## 포괄 제목 (본문에서 분야 확인 필요)", broad),
                       ("## 공공기관(잡알리오) 상하수도 관련 제목", alio_water),
                       ("## 공공기관(잡알리오) 상하수도 기관의 기타 공고 (분야 확인 필요)", alio_broad),
                       ("## 지방공기업·공단(클린아이) 상하수도 관련 (제목·모집분야·직무 기준)", ce_water),
-                      ("## 지방공기업·공단(클린아이) 기술 분야 공고 (상하수도 시설 여부 확인 필요)", ce_broad)):
+                      ("## 지방공기업·공단(클린아이) 기술 분야 공고 (상하수도 시설 여부 확인 필요)", ce_broad),
+                      ("## 서울시 채용시험 상하수도 관련 (제목·본문 기준)", se_water),
+                      ("## 서울시 채용시험 포괄 제목 (분야 확인 필요)", se_broad)):
         lines += [head, "", "| 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |", "|---|---|---|---|---|---|---|"]
         for r in lst:
             t = r["제목"].replace("|", "/")
