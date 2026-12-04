@@ -1,9 +1,10 @@
-# 나라일터·잡알리오·클린아이 API 수집 결과 (2026-12-04 15:45 KST)
+# 나라일터·잡알리오·클린아이·서울시 API 수집 결과 (2026-12-04 16:24 KST)
 
 - 대상: 최근 30일 등록, 접수 마감 전, 서울·경기·인천·전라·충청
 - 상하수도 제목 3건 / 포괄 제목 45건
-- 공공기관(잡알리오): 상하수도 제목 14건 / 상하수도 기관 기타 공고 6건
-- 지방공기업(클린아이): 상하수도 관련 1건 / 기술 분야 확인 필요 22건
+- 공공기관(잡알리오): 상하수도 제목 15건 / 상하수도 기관 기타 공고 6건
+- 서울시 채용시험: 상하수도 관련 3건 / 포괄 제목 19건
+- 지방공기업(클린아이): 상하수도 관련 0건 / 기술 분야 확인 필요 10건
 
 ## 상하수도 관련 제목
 
@@ -67,6 +68,7 @@
 
 | 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |
 |---|---|---|---|---|---|---|
+| 신규 | 한국수자원공사 | 충남 | [한국수자원공사] 충남중부권지사 논산수도센터 특수직(기술관리_건설사업) 채용 공고(재공고) | 2026-12-04 | 2026-12-18 | https://k-water.recruiter.co.kr/ |
 |  | 한국수자원공사 | 전북 | [한국수자원공사] 영·섬유역협력단 전주현대화사업소 노후 상수관망 정비사업 특수직(기술관리_건설사업) 채용 공고 | 2026-11-24 | 2026-12-08 | https://k-water.recruiter.co.kr |
 |  | 한국수자원공사 | 전북 | [한국수자원공사] 영·섬유역협력단 전주현대화사업소 노후 상수관망 정비사업 특수직(사무관리_건설사업) 채용 공고 | 2026-11-24 | 2026-12-08 | https://k-water.recruiter.co.kr |
 |  | 한국수자원공사 | 전북 | [한국수자원공사] 영·섬유역협력단 군산현대화사업소 노후상수관망 정비사업(나운2) 특수직(기술관리_건설사업) 채용 공고 | 2026-11-24 | 2026-12-08 | https://k-water.recruiter.co.kr |
@@ -97,7 +99,6 @@
 
 | 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |
 |---|---|---|---|---|---|---|
-|  | 인천광역시연수구시설안전관리공단 | 인천 | 2026년 제2회 직무중심 직원채용 공고 [분야: 기타 / 행정7급(기록물관리)] (근거: 물관리) | 2026-11-30 | 2026-12-09 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81743 |
 
 ## 지방공기업·공단(클린아이) 기술 분야 공고 (상하수도 시설 여부 확인 필요)
 
@@ -105,23 +106,43 @@
 |---|---|---|---|---|---|---|
 |  | 양천구시설관리공단 | 서울 | 서울특별시양천구시설관리공단 직원(전문계약직) 공개경쟁 채용 공고(재공고) [분야: 기계 / 기술직 7급 상당] | 2026-11-30 | 2026-12-06 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81604 |
 |  | 양평공사 | 경기 | 2026년 제4회 정규직(환경사업본부) 공개채용 공고 [분야: 기타 / -] | 2026-11-26 | 2026-12-06 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81685 |
-|  | 경기도의료원 | 경기 | 경기도의료원 이천병원 의료기술직 작업치료사(비정규직) 신규채용 공고 [분야: 보건·의료 / 작업치료사] | 2026-11-26 | 2026-12-06 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81705 |
-|  | 경기도의료원 | 경기 | 경기도의료원 이천병원 의료기술직 물리치료사(비정규직) 신규채용 공고 [분야: 보건·의료 / 물리치료사] | 2026-11-26 | 2026-12-06 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81704 |
 |  | 파주도시공사 | 경기 | 2027년 제1회 파주도시공사 직원(토목,건축,전기,소방,기계,전산,환경) 채용 공고 [분야: 기타 / 주임~차장(채용직렬별 상이)] | 2026-11-27 | 2026-12-07 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81806 |
 |  | 재단법인 충북과학기술혁신원 | 충북,충청 | (재)충북과학기술혁신원 2026년도 하반기 신규직원(계약직) 채용 공고 [분야: 사업관리 / 계약직 5급 4명, 계약직 6급 3명] | 2026-11-27 | 2026-12-07 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81763 |
 |  | 서산시시설관리공단 | 충청 | 2026년도 하반기 서산시시설관리공단 직원(기술직) 추가 채용 공고 [분야: 기타 / -] | 2026-11-27 | 2026-12-07 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81733 |
-|  | 화성시인재육성재단 | 경기 | 화성시인재육성재단 2026년 제12차 직원 공개채용(장학관 시설관리) [분야: 환경·에너지·안전 / 정원외기간제] | 2026-12-02 | 2026-12-08 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81759 |
-|  | 가평군시설관리공단 | 경기 | 2027년 교통약자이동지원센터 기간제근로자 채용 공고 [분야: 운전·운송 / -] | 2026-11-24 | 2026-12-08 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81541 |
-|  | 대전광역시시설관리공단 | 대전 | 대전추모공원 기간제근로자(봉안관리, 사무관리, 환경관리) 채용 공고 [분야: 기타 / 기간제근로자] | 2026-11-27 | 2026-12-09 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81837 |
 |  | 고양도시관리공사 | 경기 | 고양환경에너지시설 기간제 직원 채용 공고 [분야: 환경·에너지·안전 / -] | 2026-12-02 | 2026-12-11 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=82123 |
 |  | 남양주도시공사 | 경기 | 남양주도시공사 2026년도 임기제 직원[환경4급] 경력경쟁채용 공고 [분야: 환경·에너지·안전 / 부장] | 2026-12-01 | 2026-12-11 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81849 |
-|  | 경기도의료원 | 경기 | 경기도의료원 수원병원 행정과 운전원(비정규직) 신규채용 공고 [분야: 보건·의료 / -] | 2026-12-03 | 2026-12-14 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=82016 |
-|  | 안성시시설관리공단 | 경기 | 2027년도 제1회 기간제근로자 채용 공고(운전원_셔틀버스) [분야: 운전·운송 / 기간제근로자] | 2026-12-08 | 2026-12-14 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81557 |
-|  | 안성시시설관리공단 | 경기 | 2027년도 제1회 기간제근로자 채용 공고(운전원_지게차) [분야: 운전·운송 / 기간제근로자] | 2026-12-08 | 2026-12-14 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81556 |
-|  | 안성시시설관리공단 | 경기 | 2027년도 제1회 기간제근로자 채용 공고(운전원_교통약자) [분야: 운전·운송 / 기간제근로자] | 2026-12-08 | 2026-12-14 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81561 |
-|  | 안성시시설관리공단 | 경기 | 2027년도 제1회 기간제근로자 채용 공고(운전원_소각재) [분야: 운전·운송 / 기간제근로자] | 2026-12-08 | 2026-12-14 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81562 |
 |  | 아산시시설관리공단 | 충청 | 2026년 제13회 아산시시설관리공단 기간제(휴직대체, 실버직) 직원 채용 공고(휴직대체-시설관리) [분야: 환경·에너지·안전 / -] | 2026-12-02 | 2026-12-14 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81957 |
 |  | 전남광주통합특별시광산구시설관리공단 | 광주,전남 | 2026년 제1회 계약직근로자(안전관리자) 채용 공고 [분야: 환경·에너지·안전 / -] | 2026-12-03 | 2026-12-14 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=82033 |
-|  | 서울교통공사 | 서울 | 서울 동행일자리 사업 관련 2027년 상반기 지하철 안전도우미 채용 공고 [분야: 운전·운송 / -] | 2026-12-10 | 2026-12-16 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=82133 |
 |  | 포천도시공사 | 경기 | 2026년 제7회 직원 공개채용 공고 - 일반직[7급/기계(에너지)] [분야: 환경·에너지·안전 / -] | 2026-12-01 | 2026-12-21 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81949 |
-|  | 홍성의료원 | 충청 | 전문의(외과, 소화기내과, 일반내과, 영상의학과, 직업환경의학과) 초빙공고 [분야: 보건·의료 / -] | 2026-11-27 | 2026-12-31 | https://job.cleaneye.go.kr/user/ypCareersData.do?idx=81764 |
+
+## 서울시 채용시험 상하수도 관련 (제목·본문 기준)
+
+| 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |
+|---|---|---|---|---|---|---|
+| 신규 | 서울시 | 서울 | 서울특별시 서울아리수본부 기간제노동자(제어실 교대근무) 채용시험 공고 (근거: 아리수) | 2026-11-27 | 2026-12-07 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=471233&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 2027년 난지물재생센터 기간제노동자 채용 공고 (근거: 물재생) | 2026-11-19 | 2026-12-24 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=470720&fileTy=ATTACH&fileNo=4&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 중랑물재생센터 2027년 기간제노동자 공개채용 (근거: 물재생) | 2026-10-24 | 2026-12-30 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=468786&fileTy=ATTACH&fileNo=6&bbsNo=166 |
+
+## 서울시 채용시험 포괄 제목 (분야 확인 필요)
+
+| 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |
+|---|---|---|---|---|---|---|
+| 신규 | 서울시 | 서울 | 2026년 제3차 서울역사박물관 기간제근로자 채용 공고(뮤지엄숍 운영 및 상품판매) | 2026-11-19 | 2026-12-04 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=470738&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 어린이병원 임기제공무원(인지학습치료사) 채용시험 계획 공고 | 2026-11-25 | 2026-12-07 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=471071&fileTy=ATTACH&fileNo=2&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 2026년 제10회 서울특별시 임기제공무원 경력경쟁임용시험 공고 | 2026-10-23 | 2026-12-08 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=468654&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 외국인환자 유치기관 등록관리 업무지원 기간제노동자 채용 공고 | 2026-12-01 | 2026-12-11 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=471398&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 은평병원 마약관리센터 기간제노동자(작업치료사) 채용 공고 | 2026-12-03 | 2026-12-14 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=471556&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 기간제노동자(대체인력) 채용시험 공고 | 2026-11-13 | 2026-12-14 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=470264&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 2027년도구의야구공원 기간제 근로자 채용 공고 | 2026-12-01 | 2026-12-16 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=471325&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 기간제근로자(통계데이터관리요원) 채용시험 계획 공고 | 2026-11-03 | 2026-12-16 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=469113&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 일반임기제공무원(의료기술요원, 보건요원) 경력경쟁임용시험 계획 공고 | 2026-11-20 | 2026-12-22 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=470763&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 2026년 제4회 서울공예박물관 임기제공무원 경력경쟁임용시험계획 공고 | 2026-11-20 | 2026-12-24 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=470780&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 일반임기제 공무원 채용시험 계획 공고 | 2026-12-02 | 2026-12-30 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=471533&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 2026년 제11회 서울특별시 임기제공무원 경력경쟁임용시험 공고 | 2026-11-13 | 2026-12-30 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=470209&fileTy=ATTACH&fileNo=4&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 시간선택제임기제공무원(마급) 「운행제한(과적)차량 단속분야」 채용시험계획 공고 | 2026-11-06 | 2026-12-31 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=469748&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시 시간선택제 임기제공무원(마급/지반침하 상황관리요원) 채용시험 계획 공고 | 2026-11-04 | 2026-12-31 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=469548&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 2026년 서울특별시 임기제공무원 경력경쟁임용시험 계획 공고(국제개발협력전문요원) | 2026-10-22 | 2026-12-31 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=468667&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 미세먼지 불법배출 시민참여감시단(기간제 노동자) 채용 공고 | 2026-09-11 | 2026-12-31 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=466167&fileTy=ATTACH&fileNo=2&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 서울특별시(서울식물원) 시간선택제임기제공무원(기계운영 요원) 채용시험 계획 공고 | 2026-03-17 | 2026-12-31 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=454279&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | 2026년 하반기 서울시 공공기관 직원 통합채용 일정 사전 안내 | 2026-03-13 | 2026-12-31 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=454010&fileTy=ATTACH&fileNo=1&bbsNo=166 |
+| 신규 | 서울시 | 서울 | (채용)서울특별시 시간선택제 임기제공무원 채용시험 계획 재공고 | 2026-01-09 | 2027-01-31 | https://seoulboard.seoul.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=449928&fileTy=ATTACH&fileNo=1&bbsNo=166 |
