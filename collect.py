@@ -183,6 +183,10 @@ def alio_select(rows, prev_seen, first_run, today):
 CLEANEYE = "https://apis.data.go.kr/B551982/openApiEmployInfo/openXmlEmployInfo"
 # 시도 코드: 007001 서울, 007004 인천, 007008 경기 는 확인됨. 나머지는 모두 조회한 뒤 근무지 이름으로 거름
 CLEANEYE_SIDO = [f"007{n:03d}" for n in range(1, 19)]
+# 직무내용(DUTY_DETAIL)은 글이 길어서 확실한 상하수도 말만 봄
+CE_DUTY_KW = ["상수도", "하수도", "상하수도", "정수장", "정수시설", "하수처리", "물재생", "취수장", "배수지", "가압장", "상수관망"]
+# 모집분야가 기술 쪽이면 상하수도 시설일 수 있어 '확인 필요'로 올림
+CE_TECH_KW = ["환경", "기계", "전기", "토목", "설비", "화공", "기술", "시설운영", "운전"]
 CLEANEYE_OPEN = ("모집중", "모집예정", "진행중", "접수예정", "접수중")
 
 
@@ -248,9 +252,10 @@ def cleaneye_select(rows, prev_seen, first_run, today):
         if not regions:
             continue
         field = " / ".join(x for x in (r.get("ENT_RECRUIT", ""), r.get("POSITION", "")) if x)
-        text = " ".join([title, field, r.get("DUTY_DETAIL", "")])
+        head = " ".join([title, field])
+        duty = r.get("DUTY_DETAIL", "")
         for w in WATER_FALSE:
-            text = text.replace(w, "")
+            head, duty = head.replace(w, ""), duty.replace(w, "")
         row = {
             "idx": "C" + no, "기관": r.get("ENT_NAME", ""), "지역": ",".join(dict.fromkeys(regions)),
             "제목": title + (f" [분야: {field[:80]}]" if field else ""),
@@ -258,9 +263,12 @@ def cleaneye_select(rows, prev_seen, first_run, today):
             "신규": (not first_run) and ("C" + no) not in prev_seen,
             "링크": r.get("URL") or "https://job.cleaneye.go.kr",
         }
-        if any(k in text for k in WATER_KW):
+        hit = [k for k in WATER_KW if k in head] or [k for k in CE_DUTY_KW if k in duty]
+        if hit:
+            row["근거"] = ",".join(hit[:3])
+            row["제목"] += f" (근거: {row['근거']})"
             water.append(row)
-        elif not field and not any(x in title for x in BROAD_SKIP_TITLE):
+        elif any(k in head for k in CE_TECH_KW) and not any(x in head for x in BROAD_SKIP_TITLE):
             broad.append(row)
     return water, broad
 
@@ -380,12 +388,12 @@ def main():
     if status["오류"]:
         lines += ["## 수집 오류", ""] + [f"- {e}" for e in status["오류"]] + [""]
     lines.insert(4, f"- 공공기관(잡알리오): 상하수도 제목 {len(alio_water)}건 / 상하수도 기관 기타 공고 {len(alio_broad)}건")
-    lines.insert(5, f"- 지방공기업(클린아이): 상하수도 관련 {len(ce_water)}건 / 분야 정보 없는 공고 {len(ce_broad)}건")
+    lines.insert(5, f"- 지방공기업(클린아이): 상하수도 관련 {len(ce_water)}건 / 기술 분야 확인 필요 {len(ce_broad)}건")
     for head, lst in (("## 상하수도 관련 제목", water), ("## 포괄 제목 (본문에서 분야 확인 필요)", broad),
                       ("## 공공기관(잡알리오) 상하수도 관련 제목", alio_water),
                       ("## 공공기관(잡알리오) 상하수도 기관의 기타 공고 (분야 확인 필요)", alio_broad),
                       ("## 지방공기업·공단(클린아이) 상하수도 관련 (제목·모집분야·직무 기준)", ce_water),
-                      ("## 지방공기업·공단(클린아이) 모집분야 정보 없는 공고 (분야 확인 필요)", ce_broad)):
+                      ("## 지방공기업·공단(클린아이) 기술 분야 공고 (상하수도 시설 여부 확인 필요)", ce_broad)):
         lines += [head, "", "| 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |", "|---|---|---|---|---|---|---|"]
         for r in lst:
             t = r["제목"].replace("|", "/")
