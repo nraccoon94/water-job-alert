@@ -1,0 +1,28 @@
+name: 상하수도 채용공고 수집
+
+on:
+  schedule:
+    # 한국시간 월·수·금 오전 2시 30분 (Claude 예약 작업 3시 55분보다 먼저)
+    - cron: "30 17 * * 0,2,4"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 나라일터 API 수집
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 collect.py
+      - name: 결과 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "수집 결과 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push

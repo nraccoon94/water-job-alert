@@ -1,0 +1,188 @@
+"""나라일터(인사혁신처_공공취업정보 조회 서비스) API에서 상하수도 관련 채용공고를 모아
+data/latest.md, data/latest.json, data/status.json 으로 저장합니다.
+
+- 인증키는 GitHub 저장소 Secrets 의 DATA_GO_KR_KEY 에서 읽습니다 (화면·파일에 절대 출력하지 않음).
+- API 는 오래된 순으로 응답하므로, 제목 검색어별로 마지막 페이지부터 거꾸로 읽어
+  최근 DAYS 일 안에 등록된 공고만 모읍니다.
+"""
+import datetime
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+BASE = "https://apis.data.go.kr/1760000/PblJobService/getList"
+KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(ROOT, "data")
+KST = datetime.timezone(datetime.timedelta(hours=9))
+TODAY = datetime.datetime.now(KST).date()
+DAYS = 30          # 최근 며칠 안에 등록된 공고를 볼지
+ROWS = 100         # 한 페이지 건수
+MAX_PAGES = 6      # 검색어 하나당 최대 몇 페이지까지 거꾸로 읽을지
+
+# 제목에 이 말이 있으면 '상하수도 관련'으로 봄
+WATER_KW = ["상수도", "하수도", "상하수도", "수도", "정수", "취수", "배수지", "가압장", "하수",
+            "물재생", "맑은물", "물관리", "수질", "수처리", "환경사업소", "환경기초", "물환경"]
+# 제목이 포괄적이라 본문 확인이 필요한 공고를 찾을 검색어
+BROAD_KW = ["공무직", "기간제", "임기제", "무기계약", "시설관리공단", "환경공단", "도시공사", "사업소"]
+# 제목에 이 말이 있으면 제외 (사용자 요청 + 채용공고가 아닌 게시물)
+EXCLUDE_KW = ["검침", "계량기", "요금", "민원", "상담", "콜센터", "고객관리",
+              "합격", "결과", "발표", "면접", "시험장소", "시험일정", "취소"]
+
+# 대상 지역: 서울·경기·인천·전라(전북·전남·광주)·충청(충북·충남·대전·세종)
+AREA_PREFIX = {"11": "서울", "41": "경기", "28": "인천", "29": "광주", "46": "전남",
+               "45": "전북", "52": "전북", "43": "충북", "44": "충남", "30": "대전", "36": "세종"}
+AREA_NAME = ["서울", "경기", "인천", "광주", "전남", "전라", "전북", "충북", "충남", "충청", "대전", "세종"]
+
+
+def redact(s):
+    s = str(s)
+    for k in (KEY, urllib.parse.quote(KEY, safe="")):
+        if k:
+            s = s.replace(k, "***")
+    return s[:300]
+
+
+def call(params, timeout=60):
+    key = KEY if "%" in KEY else urllib.parse.quote(KEY, safe="")
+    q = urllib.parse.urlencode(params)
+    url = f"{BASE}?serviceKey={key}&{q}"
+    last = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                txt = r.read().decode("utf-8", "replace")
+            root = ET.fromstring(txt)
+            err = (root.findtext(".//returnAuthMsg") or root.findtext(".//errMsg") or "").strip()
+            code = (root.findtext(".//resultCode") or "").strip()
+            if err and err.upper() not in ("NORMAL SERVICE.", "NORMAL_SERVICE", "NORMAL SERVICE"):
+                raise RuntimeError(f"API 오류: {err}")
+            if code and code not in ("00", "0", "000"):
+                msg = root.findtext(".//resultMsg") or ""
+                raise RuntimeError(f"API 오류 코드 {code}: {msg}")
+            total = int((root.findtext(".//totalCount") or "0").strip() or 0)
+            items = [{c.tag: (c.text or "").strip() for c in it} for it in root.findall(".//item")]
+            return total, items
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(4 * (attempt + 1))
+    raise RuntimeError(redact(last))
+
+
+def ymd(s):
+    d = re.sub(r"\D", "", s or "")[:8]
+    return d if len(d) == 8 else ""
+
+
+def region_of(it):
+    code = re.sub(r"\D", "", it.get("areacode", ""))
+    if code[:2] in AREA_PREFIX:
+        return AREA_PREFIX[code[:2]]
+    name = it.get("insttname", "")
+    for n in AREA_NAME:
+        if n in name:
+            return n
+    return ""
+
+
+def main():
+    os.makedirs(DATA, exist_ok=True)
+    status = {"실행시각": datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"), "검색어별": {}, "오류": []}
+    if not KEY:
+        status["오류"].append("DATA_GO_KR_KEY 비밀값이 없음 (저장소 Settings > Secrets 확인)")
+        json.dump(status, open(os.path.join(DATA, "status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print("인증키 없음")
+        return 1
+
+    cutoff = (TODAY - datetime.timedelta(days=DAYS)).strftime("%Y%m%d")
+    today = TODAY.strftime("%Y%m%d")
+    raw = {}
+    sample_fields = None
+    for kw in WATER_KW + BROAD_KW:
+        try:
+            total, first = call({"numOfRows": ROWS, "pageNo": 1, "title": kw})
+            if sample_fields is None and first:
+                sample_fields = list(first[0].keys())
+            last = max(1, (total + ROWS - 1) // ROWS)
+            got = 0
+            for page in range(last, max(0, last - MAX_PAGES), -1):
+                _, items = (total, first) if page == 1 else call({"numOfRows": ROWS, "pageNo": page, "title": kw})
+                for it in items:
+                    if it.get("idx"):
+                        it["_kw"] = kw
+                        raw.setdefault(it["idx"], it)
+                got += len(items)
+                regs = [ymd(x.get("regdate")) for x in items if ymd(x.get("regdate"))]
+                if regs and min(regs) < cutoff:
+                    break
+            status["검색어별"][kw] = f"전체 {total}건 중 최근분 {got}건 읽음"
+        except Exception as e:  # noqa: BLE001
+            status["검색어별"][kw] = "실패"
+            status["오류"].append(f"{kw}: {redact(e)}")
+    status["응답 항목"] = sample_fields
+
+    try:
+        prev_seen = set(json.load(open(os.path.join(DATA, "seen.json"), encoding="utf-8")))
+    except Exception:  # noqa: BLE001
+        prev_seen = set()
+    first_run = not prev_seen
+
+    water, broad = [], []
+    for idx, it in raw.items():
+        title = it.get("title", "")
+        reg, end = ymd(it.get("regdate")), ymd(it.get("enddate"))
+        if reg and reg < cutoff:
+            continue
+        if end and end < today:
+            continue
+        if any(x in title for x in EXCLUDE_KW):
+            continue
+        region = region_of(it)
+        if not region:
+            continue
+        row = {
+            "idx": idx, "기관": it.get("insttname", ""), "지역": region, "제목": title,
+            "등록일": reg, "마감일": end, "구분": it.get("type02", "") or it.get("type01", ""),
+            "신규": (not first_run) and idx not in prev_seen,
+            "링크": f"https://www.gojobs.go.kr/apmView.do?empmnsn={idx}",
+        }
+        (water if any(k in title.replace("수도권", "") for k in WATER_KW) else broad).append(row)
+
+    for lst in (water, broad):
+        lst.sort(key=lambda r: (not r["신규"], r["마감일"] or "99999999"))
+
+    json.dump(sorted(prev_seen | set(raw.keys())), open(os.path.join(DATA, "seen.json"), "w", encoding="utf-8"))
+    json.dump({"기준일": today, "상하수도_제목": water, "포괄_제목": broad},
+              open(os.path.join(DATA, "latest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    status["결과"] = {"상하수도 제목": len(water), "포괄 제목(본문 확인 필요)": len(broad), "읽은 공고": len(raw)}
+    json.dump(status, open(os.path.join(DATA, "status.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    def fmt(d):
+        return f"{d[:4]}-{d[4:6]}-{d[6:]}" if d else "미확인"
+
+    lines = [f"# 나라일터 API 수집 결과 ({status['실행시각']})", "",
+             f"- 대상: 최근 {DAYS}일 등록, 접수 마감 전, 서울·경기·인천·전라·충청",
+             f"- 상하수도 제목 {len(water)}건 / 포괄 제목 {len(broad)}건"
+             + (" (첫 실행이라 '신규' 표시 없음)" if first_run else ""), ""]
+    if status["오류"]:
+        lines += ["## 수집 오류", ""] + [f"- {e}" for e in status["오류"]] + [""]
+    for head, lst in (("## 상하수도 관련 제목", water), ("## 포괄 제목 (본문에서 분야 확인 필요)", broad)):
+        lines += [head, "", "| 신규 | 기관 | 지역 | 제목 | 등록일 | 마감일 | 링크 |", "|---|---|---|---|---|---|---|"]
+        for r in lst:
+            t = r["제목"].replace("|", "/")
+            lines.append(f"| {'신규' if r['신규'] else ''} | {r['기관']} | {r['지역']} | {t} | "
+                         f"{fmt(r['등록일'])} | {fmt(r['마감일'])} | {r['링크']} |")
+        lines.append("")
+    open(os.path.join(DATA, "latest.md"), "w", encoding="utf-8").write("\n".join(lines))
+    print(json.dumps(status["결과"], ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
