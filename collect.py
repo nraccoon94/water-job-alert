@@ -34,7 +34,10 @@ WATER_KW = ["상수도", "하수도", "상하수도", "수도", "정수", "취�
 BROAD_KW = ["공무직", "기간제", "임기제", "무기계약", "시설관리공단", "환경공단", "도시공사", "사업소"]
 # 제목에 이 말이 있으면 제외 (사용자 요청 + 채용공고가 아닌 게시물)
 EXCLUDE_KW = ["검침", "계량기", "요금", "민원", "상담", "콜센터", "고객관리",
+              "조리", "구내식당", "급식",
               "합격", "결과", "발표", "면접", "시험장소", "시험일정", "취소"]
+
+COOK_KW = ["조리", "구내식당", "급식"]
 
 # 대상 지역: 서울·경기·인천·전라(전북·전남·광주)·충청(충북·충남·대전·세종)
 AREA_PREFIX = {"11": "서울", "41": "경기", "28": "인천", "29": "광주", "46": "전남",
@@ -254,6 +257,10 @@ def cleaneye_select(rows, prev_seen, first_run, today):
         if not regions:
             continue
         field = " / ".join(x for x in (r.get("ENT_RECRUIT", ""), r.get("POSITION", "")) if x)
+        # 모집분야가 조리뿐이면 제외 (다른 상하수도·기술 분야가 함께 있으면 남김)
+        others = [p for p in field.split(" / ") if not any(x in p for x in COOK_KW)]
+        if any(x in field for x in COOK_KW) and not any(k in p for p in others for k in WATER_KW + CE_TECH_KW):
+            continue
         head = " ".join([title, field])
         duty = r.get("DUTY_DETAIL", "")
         for w in WATER_FALSE:
