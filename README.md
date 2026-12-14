@@ -44,7 +44,7 @@ GitHub Actions가 정해진 시각에 자동으로 실행하고, 결과를 저�
 
 ## 자동 실행 (GitHub Actions)
 
-`.github/workflows/collect.yml`이 **한국시간 평일(월~금) 오전 2시 30분**에 실행됩니다.
+`.github/workflows/collect.yml`이 **한국시간 평일(월~금) 오전 1시 30분**에 실행됩니다.
 Actions 탭에서 `상하수도 채용공고 수집` → **Run workflow**로 언제든 직접 실행할 수도 있습니다.
 
 실행 후 `data/` 폴더에 바뀐 내용이 있으면 `수집 결과 YYYY-MM-DD HH:MM` 메시지로 `main` 브랜치에 커밋합니다.
