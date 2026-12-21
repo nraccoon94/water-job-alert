@@ -53,6 +53,117 @@ WATER_FALSE = ["시설물관리", "기록물관리", "수도권", "정수캠퍼�
 
 AREA_NAME = ["서울", "경기", "인천", "광주", "전남", "전라", "전북", "충북", "충남", "충청", "대전", "세종"]
 
+# ── 본문 확인 ─────────────────────────────────────────────
+# 본문에서 이 말이 나오면 상하수도 업무로 봄 (긴 글이라 '수도'·'하수'처럼 짧은 말은 쓰지 않음)
+BODY_WATER_KW = ["상수도", "하수도", "상하수도", "정수장", "정수시설", "정수사업소", "정수센터", "정수과",
+                 "취수장", "취수원", "배수지", "가압장", "하수처리", "공공하수", "물재생", "맑은물", "아리수",
+                 "상수관", "하수관", "관로", "누수", "수도사업소", "수도과", "물관리과", "수질검사", "수질관리",
+                 "수질분석", "환경사업소", "수처리", "분뇨", "슬러지"]
+# 본문에서 직무를 찾을 때 볼 항목 이름
+DUTY_LABELS = ["담당업무", "담당 업무", "업무내용", "업무 내용", "주요업무", "주요 업무", "직무", "수행업무",
+               "모집분야", "모집 분야", "채용분야", "채용 분야", "근무처", "근무지", "근무장소", "근무부서", "배치부서"]
+# 본문이 이 정도는 돼야 '본문 확인됨'으로 봄 (짧으면 첨부파일에만 내용이 있는 경우가 많음)
+BODY_MIN = 300
+BODY_MAX_FETCH = 120   # 한 번 실행에 여는 본문 페이지 최대 수
+BODY_TIME_LIMIT = 480  # 본문 열기에 쓰는 최대 시간(초) — 작업 전체 제한 20분 안에 끝내려고
+
+
+def page_text(url, timeout=15):
+    """공고 페이지를 열어 글자만 돌려줌. 실패하면 ('', 사유)."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (water-job-alert)"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read(3_000_000)
+            cs = r.headers.get_content_charset() or ""
+    except Exception as e:  # noqa: BLE001
+        return "", redact(e)[:80]
+    html = ""
+    for enc in [cs, "utf-8", "euc-kr", "cp949"]:
+        if not enc:
+            continue
+        try:
+            html = raw.decode(enc)
+            break
+        except (LookupError, UnicodeDecodeError):
+            continue
+    if not html:
+        html = raw.decode("utf-8", "replace")
+    html = re.sub(r"(?is)<(script|style|noscript|head)[^>]*>.*?</\1>", " ", html)
+    html = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h\d|dt|dd|th|td)>", "\n", html)
+    txt = re.sub(r"<[^>]+>", " ", html)
+    for a, b in (("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&"), ("&quot;", '"'), ("&#39;", "'")):
+        txt = txt.replace(a, b)
+    lines = [re.sub(r"[ \t\r\f\v]+", " ", x).strip() for x in txt.split("\n")]
+    return "\n".join(x for x in lines if x), ""
+
+
+def duty_snippet(text, hits):
+    """본문에서 직무·근무처를 보여 주는 짧은 문구를 뽑음 (최대 80자)."""
+    lines = text.split("\n")
+    for i, ln in enumerate(lines):
+        if any(lb in ln for lb in DUTY_LABELS):
+            s = ln if len(ln) > 8 else " ".join(lines[i:i + 2])
+            if not hits or any(h in s for h in hits):
+                return s[:80]
+    for ln in lines:
+        if hits and any(h in ln for h in hits):
+            return ln[:80]
+    return ""
+
+
+def body_check(text):
+    """본문 글자로 판정: ('water'|'other'|'unknown', 근거 낱말들, 직무 문구)."""
+    t = text
+    for w in WATER_FALSE:
+        t = t.replace(w, "")
+    if len(t) < BODY_MIN:
+        return "unknown", [], ""
+    hits = [k for k in BODY_WATER_KW if k in t]
+    if hits:
+        return "water", hits[:3], duty_snippet(t, hits)
+    snip = duty_snippet(t, [])
+    # 직무·모집분야 같은 항목이 안 보이면 본문을 제대로 읽었다고 볼 수 없음 → 제목으로 판단
+    if not snip:
+        return "unknown", [], ""
+    return "other", [], snip
+
+
+def narailter_body(rows, status):
+    """나라일터 공고마다 본문을 열어 직무 확인. 결과를 row 에 '_본문' 으로 붙임."""
+    info = {"열어 봄": 0, "본문 확인됨": 0, "본문 못 읽음": 0, "실패 예": []}
+    start = time.time()
+    for n, r in enumerate(rows[:BODY_MAX_FETCH]):
+        if time.time() - start > BODY_TIME_LIMIT:
+            for x in rows[n:BODY_MAX_FETCH]:
+                x["_본문"] = ("unknown", [], "", "시간 제한으로 못 엶")
+            info["시간 제한으로 중단"] = len(rows[n:BODY_MAX_FETCH])
+            break
+        text, err = page_text(r["링크"])
+        info["열어 봄"] += 1
+        time.sleep(0.7)
+        if not text:
+            r["_본문"] = ("unknown", [], "", f"열리지 않음: {err}")
+            info["본문 못 읽음"] += 1
+            if len(info["실패 예"]) < 3:
+                info["실패 예"].append(err)
+            continue
+        kind, hits, snip = body_check(text)
+        r["_본문"] = (kind, hits, snip, "" if kind != "unknown" else "본문이 짧음(첨부에만 있는 듯)")
+        info["본문 확인됨" if kind != "unknown" else "본문 못 읽음"] += 1
+    for r in rows[BODY_MAX_FETCH:]:
+        r["_본문"] = ("unknown", [], "", "열 수 있는 수 초과")
+    status["나라일터 본문 확인"] = info
+
+
+def tag_title(row, hits, snip, note=""):
+    """제목 뒤에 본문 확인 결과를 덧붙임."""
+    if hits:
+        row["제목"] += f" (근거: 본문 {','.join(hits)})"
+    if snip:
+        row["제목"] += f" [직무: {snip}]"
+    if note:
+        row["제목"] += f" (본문 확인 못 함: {note})"
+
 
 def redact(s):
     s = str(s)
@@ -177,7 +288,19 @@ def alio_select(rows, prev_seen, first_run, today):
             "신규": (not first_run) and ("A" + sn) not in prev_seen,
             "링크": r.get("srcUrl") or f"https://job.alio.go.kr/recruitview.do?idx={sn}",
         }
+        # API가 주는 본문 항목(NCS 직무, 응시자격, 우대사항 등)으로 직무 확인
+        ncs = r.get("ncsCdNmLst") or ""
+        body = " ".join(str(r.get(k) or "") for k in ("ncsCdNmLst", "aplyQlfcCn", "prefCn", "prefCondCn",
+                                                       "recrutSeNm", "scrnprcdrMthdExpln"))
+        for w in WATER_FALSE:
+            body = body.replace(w, "")
+        hits = [k for k in BODY_WATER_KW if k in body]
+        if ncs:
+            row["제목"] += f" [직무: {ncs[:60]}]"
         if any(k in t for k in WATER_KW):
+            water.append(row)
+        elif hits:
+            row["제목"] += f" (근거: 본문 {','.join(hits[:3])})"
             water.append(row)
         elif any(k in inst for k in WATER_INST):
             broad.append(row)
@@ -439,6 +562,26 @@ def main():
                 continue
             broad.append(row)
 
+    # 나라일터: 공고 본문을 열어 직무 확인. 본문을 못 읽으면 지금처럼 제목으로 분류
+    narailter_body(water + broad, status)
+    dropped = []
+    for r in water:
+        kind, hits, snip, note = r.pop("_본문")
+        tag_title(r, hits if kind == "water" else [], snip, note if kind == "unknown" else "")
+    keep = []
+    for r in broad:
+        kind, hits, snip, note = r.pop("_본문")
+        if kind == "water":          # 본문에 상하수도 업무가 있음 → 상하수도 관련으로 올림
+            tag_title(r, hits, snip)
+            water.append(r)
+        elif kind == "other":        # 본문을 읽었는데 상하수도 업무가 없음 → 뺌
+            dropped.append(f"{r['기관']} | {r['제목'][:60]} | 직무: {snip}")
+        else:                        # 본문 확인 못 함 → 제목 기준 그대로 '포괄 제목'에 남김
+            tag_title(r, [], "", note)
+            keep.append(r)
+    broad = keep
+    status["나라일터 본문 확인"]["본문 보고 뺀 공고"] = dropped
+
     alio_water, alio_broad, alio_ids = [], [], set()
     try:
         arows = alio_fetch(status)
@@ -490,8 +633,12 @@ def main():
     lines.insert(4, f"- 공공기관(잡알리오): 상하수도 제목 {len(alio_water)}건 / 상하수도 기관 기타 공고 {len(alio_broad)}건")
     lines.insert(5, f"- 서울시 채용시험: 상하수도 관련 {len(se_water)}건 / 포괄 제목 {len(se_broad)}건")
     lines.insert(6, f"- 지방공기업(클린아이): 상하수도 관련 {len(ce_water)}건 / 기술 분야 확인 필요 {len(ce_broad)}건")
-    for head, lst in (("## 상하수도 관련 제목", water), ("## 포괄 제목 (본문에서 분야 확인 필요)", broad),
-                      ("## 공공기관(잡알리오) 상하수도 관련 제목", alio_water),
+    bi = status.get("나라일터 본문 확인", {})
+    lines.insert(7, f"- 나라일터 본문 확인: {bi.get('열어 봄', 0)}건 열어 봄 / 본문 확인됨 {bi.get('본문 확인됨', 0)}건 / "
+                    f"본문 못 읽음 {bi.get('본문 못 읽음', 0)}건(제목으로 분류) / 본문 보고 뺀 공고 {len(bi.get('본문 보고 뺀 공고', []))}건")
+    lines.insert(8, "- 제목 뒤 표시: (근거: 본문 …) 본문에서 찾은 상하수도 말, [직무: …] 본문의 직무·근무처, (본문 확인 못 함: …) 제목으로만 분류함")
+    for head, lst in (("## 상하수도 관련 (제목·본문 기준)", water), ("## 포괄 제목 (본문을 못 읽어 제목으로 분류, 분야 확인 필요)", broad),
+                      ("## 공공기관(잡알리오) 상하수도 관련 (제목·본문 기준)", alio_water),
                       ("## 공공기관(잡알리오) 상하수도 기관의 기타 공고 (분야 확인 필요)", alio_broad),
                       ("## 지방공기업·공단(클린아이) 상하수도 관련 (제목·모집분야·직무 기준)", ce_water),
                       ("## 지방공기업·공단(클린아이) 기술 분야 공고 (상하수도 시설 여부 확인 필요)", ce_broad),
